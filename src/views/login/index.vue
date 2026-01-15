@@ -73,6 +73,7 @@ const handleLogin = async () => {
           ElMessage.error('登录失败，请检查用户名和密码')
         }
       } catch (error) {
+		  console.log(error)
         ElMessage.error('登录失败，请稍后重试')
       } finally {
         loading.value = false

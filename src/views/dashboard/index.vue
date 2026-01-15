@@ -1,10 +1,10 @@
 <template>
-  <div class="dashboard-container">
+  <div class="dashboard-container" v-loading="loading">
     <el-row :gutter="20">
       <el-col :span="6">
         <el-card class="stat-card">
           <div class="stat-item">
-            <div class="stat-value">1,234</div>
+            <div class="stat-value">{{ formatNumber(stats.total_users) }}</div>
             <div class="stat-label">总用户数</div>
           </div>
         </el-card>
@@ -12,7 +12,7 @@
       <el-col :span="6">
         <el-card class="stat-card">
           <div class="stat-item">
-            <div class="stat-value">567</div>
+            <div class="stat-value">{{ formatNumber(stats.today_active_users) }}</div>
             <div class="stat-label">今日活跃</div>
           </div>
         </el-card>
@@ -20,7 +20,7 @@
       <el-col :span="6">
         <el-card class="stat-card">
           <div class="stat-item">
-            <div class="stat-value">¥12,345</div>
+            <div class="stat-value">{{ formatCurrency(stats.today_transaction_amount) }}</div>
             <div class="stat-label">今日交易额</div>
           </div>
         </el-card>
@@ -28,7 +28,7 @@
       <el-col :span="6">
         <el-card class="stat-card">
           <div class="stat-item">
-            <div class="stat-value">89</div>
+            <div class="stat-value">{{ formatNumber(stats.pending_reviews) }}</div>
             <div class="stat-label">待审核</div>
           </div>
         </el-card>
@@ -41,7 +41,7 @@
           <template #header>
             <span>用户增长趋势</span>
           </template>
-          <div id="userChart" style="height: 300px"></div>
+          <div ref="userChartRef" style="height: 300px"></div>
         </el-card>
       </el-col>
       <el-col :span="12">
@@ -49,7 +49,7 @@
           <template #header>
             <span>交易统计</span>
           </template>
-          <div id="transactionChart" style="height: 300px"></div>
+          <div ref="transactionChartRef" style="height: 300px"></div>
         </el-card>
       </el-col>
     </el-row>
@@ -57,46 +57,122 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
+import { getDashboardStatistics, type DashboardStatisticsData } from '@/api/dashboard'
 
-onMounted(() => {
-  // 初始化图表
-  const userChart = echarts.init(document.getElementById('userChart')!)
-  const transactionChart = echarts.init(document.getElementById('transactionChart')!)
+const loading = ref(false)
 
-  // 用户增长趋势图
-  userChart.setOption({
-    xAxis: {
-      type: 'category',
-      data: ['1月', '2月', '3月', '4月', '5月', '6月'],
-    },
-    yAxis: {
-      type: 'value',
-    },
-    series: [
-      {
-        data: [120, 200, 150, 300, 250, 400],
-        type: 'line',
-        smooth: true,
+const stats = ref<DashboardStatisticsData>({
+  total_users: 0,
+  today_active_users: 0,
+  today_transaction_amount: 0,
+  pending_reviews: 0,
+  user_growth: [],
+  transaction_breakdown: [],
+})
+
+const userChartRef = ref<HTMLDivElement | null>(null)
+const transactionChartRef = ref<HTMLDivElement | null>(null)
+
+let userChart: echarts.ECharts | null = null
+let transactionChart: echarts.ECharts | null = null
+
+const formatNumber = (n: number) => {
+  return (n || 0).toLocaleString()
+}
+
+const formatCurrency = (n: number) => {
+  return `¥${(n || 0).toLocaleString()}`
+}
+
+const renderCharts = () => {
+  if (userChartRef.value) {
+    if (!userChart) userChart = echarts.init(userChartRef.value)
+    const xAxisData = (stats.value.user_growth || []).map((p) => p.label)
+    const seriesData = (stats.value.user_growth || []).map((p) => p.value)
+
+    userChart.setOption({
+      xAxis: {
+        type: 'category',
+        data: xAxisData,
       },
-    ],
-  })
-
-  // 交易统计图
-  transactionChart.setOption({
-    series: [
-      {
-        type: 'pie',
-        data: [
-          { value: 1048, name: '充值' },
-          { value: 735, name: '提现' },
-          { value: 580, name: '红包' },
-          { value: 484, name: '转账' },
-        ],
+      yAxis: {
+        type: 'value',
       },
-    ],
-  })
+      series: [
+        {
+          data: seriesData,
+          type: 'line',
+          smooth: true,
+        },
+      ],
+      tooltip: {
+        trigger: 'axis',
+      },
+      grid: {
+        left: 40,
+        right: 20,
+        top: 20,
+        bottom: 30,
+      },
+    })
+  }
+
+  if (transactionChartRef.value) {
+    if (!transactionChart) transactionChart = echarts.init(transactionChartRef.value)
+
+    transactionChart.setOption({
+      series: [
+        {
+          type: 'pie',
+          radius: '70%',
+          data: (stats.value.transaction_breakdown || []).map((p) => ({
+            value: p.value,
+            name: p.name,
+          })),
+        },
+      ],
+      tooltip: {
+        trigger: 'item',
+      },
+    })
+  }
+}
+
+const loadDashboard = async () => {
+  loading.value = true
+  try {
+    const res = await getDashboardStatistics()
+    if (res.code === 200 && res.data) {
+      stats.value = res.data
+    }
+    renderCharts()
+  } catch (e) {
+    console.error('加载仪表盘数据失败', e)
+    ElMessage.error('加载仪表盘数据失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleResize = () => {
+  userChart?.resize()
+  transactionChart?.resize()
+}
+
+onMounted(async () => {
+  await loadDashboard()
+  window.addEventListener('resize', handleResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
+  userChart?.dispose()
+  transactionChart?.dispose()
+  userChart = null
+  transactionChart = null
 })
 </script>
 

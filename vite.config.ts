@@ -28,7 +28,7 @@ export default defineConfig({
     port: 3001,
     proxy: {
       '/admin': {
-        target: 'http://localhost:8080',
+        target: 'http://localhost:8081',
         changeOrigin: true,
       },
     },

@@ -27,9 +27,9 @@ request.interceptors.response.use(
   (response) => {
     const res = response.data
 
-    // 如果返回的状态码不是0，则判断为错误
-    if (res.code !== 0) {
-      ElMessage.error(res.message || '请求失败')
+    // 如果返回的状态码不是200，则判断为错误
+    if (res.code !== 200) {
+      ElMessage.error(res.msg || res.message || '请求失败')
 
       // 401: 未授权，需要重新登录
       if (res.code === 401) {

@@ -2,7 +2,7 @@
   <el-container class="layout-container">
     <el-aside :width="isCollapse ? '64px' : '200px'" class="sidebar-container">
       <div class="logo">
-        <img v-if="!isCollapse" src="/logo.png" alt="Logo" />
+        <img v-if="!isCollapse" src="/src/assets/logo.png" />
         <span v-if="!isCollapse">管理后台</span>
       </div>
       <el-menu
@@ -14,37 +14,68 @@
         text-color="#bfcbd9"
         active-text-color="#409eff"
       >
-        <el-menu-item index="/dashboard">
+        <el-menu-item 
+          v-if="canAccessMenu('/dashboard')"
+          index="/dashboard"
+        >
           <el-icon><DataBoard /></el-icon>
           <template #title>仪表盘</template>
         </el-menu-item>
-        <el-menu-item index="/user">
+        <el-menu-item 
+          v-if="canAccessMenu('/user')"
+          index="/user"
+        >
           <el-icon><User /></el-icon>
           <template #title>用户管理</template>
         </el-menu-item>
-        <el-menu-item index="/permission">
+        <el-menu-item 
+          v-if="canAccessMenu('/permission')"
+          index="/permission"
+        >
           <el-icon><Lock /></el-icon>
           <template #title>权限管理</template>
         </el-menu-item>
-        <el-menu-item index="/finance">
+        <el-menu-item 
+          v-if="canAccessMenu('/finance')"
+          index="/finance"
+        >
           <el-icon><Wallet /></el-icon>
           <template #title>资金管理</template>
         </el-menu-item>
-        <el-menu-item index="/config">
+        <el-menu-item 
+          v-if="canAccessMenu('/config')"
+          index="/config"
+        >
           <el-icon><Setting /></el-icon>
           <template #title>功能配置</template>
         </el-menu-item>
-        <el-menu-item index="/content">
+        <el-menu-item 
+          v-if="canAccessMenu('/content')"
+          index="/content"
+        >
           <el-icon><Warning /></el-icon>
           <template #title>内容安全</template>
         </el-menu-item>
-        <el-menu-item index="/statistics">
+        <el-menu-item 
+          v-if="canAccessMenu('/statistics')"
+          index="/statistics"
+        >
           <el-icon><DataLine /></el-icon>
           <template #title>数据统计</template>
         </el-menu-item>
-        <el-menu-item index="/log">
+        <el-menu-item 
+          v-if="canAccessMenu('/log')"
+          index="/log"
+        >
           <el-icon><Document /></el-icon>
           <template #title>操作日志</template>
+        </el-menu-item>
+        <el-menu-item 
+          v-if="canAccessMenu('/admin')"
+          index="/admin"
+        >
+          <el-icon><UserFilled /></el-icon>
+          <template #title>管理员管理</template>
         </el-menu-item>
       </el-menu>
     </el-aside>
@@ -81,7 +112,9 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import router from '@/router'
 import { useUserStore } from '@/store/user'
+import { canAccessRoute } from '@/utils/permission'
 import {
   DataBoard,
   User,
@@ -91,18 +124,40 @@ import {
   Warning,
   DataLine,
   Document,
+  UserFilled,
   Expand,
   Fold,
   ArrowDown,
 } from '@element-plus/icons-vue'
 
 const route = useRoute()
-const router = useRouter()
+const routerInstance = useRouter()
 const userStore = useUserStore()
 
 const isCollapse = ref(false)
 
 const activeMenu = computed(() => route.path)
+
+/**
+ * 检查是否可以访问指定菜单
+ * @param path 菜单路径
+ * @returns 是否可以访问
+ */
+const canAccessMenu = (path: string): boolean => {
+  // 查找路由配置
+  const matchedRoute = router.getRoutes().find(r => r.path === path)
+  if (!matchedRoute) {
+    return false
+  }
+  
+  // 检查路由权限
+  const permissions = matchedRoute.meta?.permissions
+  if (!permissions) {
+    return true // 没有权限要求，默认允许访问
+  }
+  
+  return canAccessRoute(permissions as string | string[])
+}
 
 const toggleCollapse = () => {
   isCollapse.value = !isCollapse.value
@@ -111,7 +166,7 @@ const toggleCollapse = () => {
 const handleCommand = async (command: string) => {
   if (command === 'logout') {
     await userStore.logoutAction()
-    router.push('/login')
+    routerInstance.push('/login')
   }
 }
 </script>
